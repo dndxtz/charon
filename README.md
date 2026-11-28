@@ -62,7 +62,7 @@ TELEGRAM_CHAT_ID=
 
 `TELEGRAM_CHAT_ID` is the chat or group ID where Charon sends alerts and accepts commands. Only messages from this chat are processed.
 
-Signal server (required — see [Access](#access) above):
+Signal server (optional — see [Access](#access) above; leave blank for standalone):
 
 ```env
 SIGNAL_SERVER_URL=https://api.thecharon.xyz/api
