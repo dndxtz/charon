@@ -87,7 +87,7 @@ export async function fetchServerSignals() {
       seenSignals.set(key, now());
 
       // Store signal events
-      for (const source of signal.sources) {
+      for (const source of signal.sources || []) {
         const kind = source.includes('trending') ? 'trending' : source.includes('fee') ? 'fee_claim' : 'graduated';
         storeSignalEvent(mint, kind, source, signal);
       }
@@ -125,7 +125,7 @@ export async function fetchServerSignals() {
       if (signal.feeClaim) {
         fee = {
           mint,
-          distributed: BigInt(Math.floor(signal.feeClaim.distributedSol * 1e9)),
+          distributed: BigInt(Math.floor(Number(signal.feeClaim.distributedSol || 0) * 1e9)),
           shareholders: (signal.feeClaim.shareholders || []).map(h => ({
             pubkey: h.address,
             bps: h.bps,

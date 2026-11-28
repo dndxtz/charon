@@ -8,6 +8,8 @@ process.env.TRADING_MODE = 'dry_run';
 const { initDb, db } = await import('../src/db/connection.js');
 const { createDryRunPosition, positionStats } = await import('../src/db/positions.js');
 const { checkCircuitBreaker, resetCircuitBreaker } = await import('../src/execution/circuitBreaker.js');
+const { activeStrategy, updateStrategyConfig } = await import('../src/db/settings.js');
+const { createTradeIntent, intentById } = await import('../src/db/intents.js');
 
 initDb();
 
@@ -60,4 +62,23 @@ test('circuit breaker trips on consecutive losses and clears after a reset', () 
 
   resetCircuitBreaker();
   assert.equal(checkCircuitBreaker().tripped, false);
+});
+
+
+test('trade intent records the active strategy size, not the dry-run default', () => {
+  const strat = activeStrategy();
+  const config = { ...strat };
+  delete config.id;
+  delete config.name;
+  config.position_size_sol = 0.25;
+  updateStrategyConfig(strat.id, config);
+
+  const id = createTradeIntent(
+    1,
+    candidate,
+    { verdict: 'BUY', confidence: 80, reason: 'test' },
+    'confirm',
+    'pending_confirmation',
+  );
+  assert.equal(intentById(id).size_sol, 0.25);
 });

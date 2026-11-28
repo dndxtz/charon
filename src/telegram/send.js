@@ -7,6 +7,7 @@ import { numSetting } from '../db/settings.js';
 import { candidateSummary, compactCandidateLine, batchRevealSummary, formatPosition } from './format.js';
 import { candidateButtons, batchRevealButtons, positionButtons, intentButtons } from './menus.js';
 import { batchById } from '../db/decisions.js';
+import { intentById } from '../db/intents.js';
 
 export async function sendTelegram(text, extra = {}) {
   return bot.sendMessage(TELEGRAM_CHAT_ID, text, {
@@ -78,12 +79,13 @@ export async function sendPositionExit(position) {
 }
 
 export async function sendTradeIntent(intentId, candidate, decision) {
+  const intent = intentById(intentId);
   await sendTelegram([
     '🧾 <b>Trade intent awaiting confirmation</b>',
     '',
     candidateSummary(candidate, decision),
     '',
-    `Size: <b>${fmtSol(numSetting('dry_run_buy_sol', 0.1))} SOL</b>`,
+    `Size: <b>${fmtSol(intent?.size_sol ?? numSetting('dry_run_buy_sol', 0.1))} SOL</b>`,
     'Execution: confirmation required before signing.',
   ].join('\n'), intentButtons(intentId));
 }

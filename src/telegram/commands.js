@@ -191,10 +191,18 @@ export async function closePosition(chatId, id, reason) {
   const result = await refreshPosition(row, { autoExit: false });
   const price = result?.price ?? row.high_water_price ?? row.entry_price;
   const mcap = result?.mcap ?? row.high_water_mcap ?? row.entry_mcap;
-  const pnlPercent = row.entry_mcap ? (Number(mcap) / Number(row.entry_mcap) - 1) * 100 : 0;
-  const pnlSol = Number(row.size_sol) * pnlPercent / 100;
+  let pnlPercent = row.entry_mcap ? (Number(mcap) / Number(row.entry_mcap) - 1) * 100 : 0;
+  let pnlSol = Number(row.size_sol) * pnlPercent / 100;
   let sell = null;
-  if (row.execution_mode === 'live') sell = await executeLiveSell(row, reason);
+  if (row.execution_mode === 'live') {
+    sell = await executeLiveSell(row, reason);
+    // Realized SOL from the sell itself, not the mcap estimate
+    const receivedSol = Number(sell.outputAmount || 0) / 1_000_000_000;
+    if (receivedSol > 0 && Number(row.size_sol) > 0) {
+      pnlSol = receivedSol - Number(row.size_sol);
+      pnlPercent = (receivedSol / Number(row.size_sol) - 1) * 100;
+    }
+  }
   db.prepare(`
     UPDATE dry_run_positions
     SET status = 'closed', closed_at_ms = ?, exit_price = ?, exit_mcap = ?, exit_reason = ?,

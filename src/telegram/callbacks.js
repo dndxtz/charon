@@ -196,6 +196,13 @@ const STRAT_PRESETS = {
   min_fee_claim_sol: [0, 0.5, 1, 2, 5, 10],
   min_gmgn_total_fee_sol: [0, 3, 5, 10, 20],
   max_ath_distance_pct: [0, -20, -30, -40, -50, -60],
+  min_ath_distance_pct: [0, -20, -30, -40, -50, -60],
+  min_saved_wallet_holders: [0, 1, 2, 3, 5],
+  min_graduated_volume_usd: [0, 25000, 50000, 100000, 250000],
+  trending_min_volume_usd: [0, 1000, 5000, 10000, 50000],
+  trending_min_swaps: [0, 50, 100, 250, 500],
+  trending_max_rug_ratio: [0, 0.1, 0.2, 0.3, 0.5],
+  trending_max_bundler_rate: [0, 0.3, 0.5, 0.7],
   token_age_max_ms: [0, 1800000, 3600000, 7200000, 14400000, 43200000, 86400000],
 };
 
