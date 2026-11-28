@@ -34,7 +34,7 @@ SIGNAL_SERVER_KEY=your_key_here
 ## Install
 
 ```bash
-git clone git@github.com:yunus-0x/charon.git
+git clone https://github.com/dndxtz/charon.git
 cd charon
 npm install
 cp .env.example .env
