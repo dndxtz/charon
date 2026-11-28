@@ -111,3 +111,28 @@ test('min_liquidity_usd rejects a thin pool and keeps a deep one', async () => {
   const deep = filterCandidate({ ...base, metrics: { marketCapUsd: 50000, liquidityUsd: 9000 } }, strat);
   assert.equal(deep.passed, true);
 });
+
+
+test('standalone fee gate follows the strategy, not the global setting', async () => {
+  const { handleFeeClaim, setCandidateHandler } = await import('../src/signals/feeClaim.js');
+  const { graduated } = await import('../src/signals/graduated.js');
+  const { setSetting } = await import('../src/db/settings.js');
+
+  setSetting('min_fee_claim_sol', '2');
+  const strat = activeStrategy();
+  const config = { ...strat };
+  delete config.id;
+  delete config.name;
+  config.min_fee_claim_sol = 0.5;
+  updateStrategyConfig(strat.id, config);
+
+  graduated.set('FeeGateMint', { coinMint: 'FeeGateMint', seenAt: Date.now() });
+  const seen = [];
+  setCandidateHandler(async payload => { seen.push(payload.mint); });
+
+  await handleFeeClaim({ mint: 'FeeGateMint', distributed: 900_000_000n, shareholders: [] }, 'sigBig');
+  assert.deepEqual(seen, ['FeeGateMint'], '0.9 SOL passes a 0.5 SOL strategy floor');
+
+  await handleFeeClaim({ mint: 'FeeGateMint', distributed: 300_000_000n, shareholders: [] }, 'sigSmall');
+  assert.deepEqual(seen, ['FeeGateMint'], '0.3 SOL stays under the 0.5 SOL floor');
+});

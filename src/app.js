@@ -7,6 +7,7 @@ import { monitorPositions } from './execution/positions.js';
 import { processCandidateFromSignals, maybeProcessDegenCandidate } from './pipeline/orchestrator.js';
 import { sendTelegram } from './telegram/send.js';
 import { makeFailureTracker } from './utils.js';
+import { activeStrategy } from './db/settings.js';
 
 setDefaultResultOrder('ipv4first');
 validateConfig();
@@ -22,6 +23,17 @@ export async function startCharon() {
   }
 
   setupTelegram();
+
+  // ATH distance only arrives with the signal server, so a dip strategy cannot wait here.
+  if (!SIGNAL_SERVER_URL && activeStrategy().entry_mode === 'wait_for_dip') {
+    console.log('[bot] standalone mode: dip entry needs the signal server, entries will be immediate');
+    await sendTelegram([
+      '⚠️ <b>Standalone mode</b>',
+      '',
+      'The active strategy waits for a dip, but ATH distance comes from the signal server.',
+      'Fee-claim candidates will enter immediately. Switch to sniper or runner, or set SIGNAL_SERVER_URL.',
+    ].join('\n')).catch(() => {});
+  }
 
   if (SIGNAL_SERVER_URL) {
     // ── Server mode: fetch signals from signal server ──────────────────────
