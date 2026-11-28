@@ -4,7 +4,6 @@ import { initDb } from './db/connection.js';
 import { initLiveExecution, liveWalletPubkey } from './liveExecutor.js';
 import { setupTelegram } from './telegram/commands.js';
 import { monitorPositions } from './execution/positions.js';
-import { reconcile } from './execution/reconcile.js';
 import { processCandidateFromSignals, maybeProcessDegenCandidate } from './pipeline/orchestrator.js';
 import { sendTelegram } from './telegram/send.js';
 import { makeFailureTracker } from './utils.js';

@@ -108,6 +108,7 @@ export async function refreshCandidateForExecution(row) {
 const sellInProgress = new Set();
 
 export async function refreshPosition(position, { autoExit = true, jupiterPnl = null } = {}) {
+  const strat = position._strat || strategyById(position.strategy_id);
   const asset = await fetchJupiterAsset(position.mint);
   let price = firstPositiveNumber(asset?.usdPrice, position.high_water_price, position.entry_price);
   let mcap = firstPositiveNumber(asset?.mcap, asset?.fdv, position.high_water_mcap, position.entry_mcap);
@@ -152,7 +153,6 @@ export async function refreshPosition(position, { autoExit = true, jupiterPnl = 
   let closed = false;
 
   // Max hold time check
-  const strat = position._strat || strategyById(position.strategy_id);
   if (strat?.max_hold_ms > 0 && (now() - position.opened_at_ms) >= strat.max_hold_ms) {
     exitReason = 'MAX_HOLD';
   }

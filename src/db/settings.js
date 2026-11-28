@@ -85,11 +85,14 @@ export function allStrategies() {
 }
 
 export function setActiveStrategy(id) {
+  const row = db.prepare('SELECT id FROM strategies WHERE id = ?').get(id);
+  if (!row) return false;
   db.prepare('UPDATE strategies SET enabled = 0').run();
   db.prepare('UPDATE strategies SET enabled = 1 WHERE id = ?').run(id);
   strategyCache.config = null;
   strategyCache.at = 0;
   invalidateSettingCache();
+  return true;
 }
 
 export function updateStrategyConfig(id, config) {

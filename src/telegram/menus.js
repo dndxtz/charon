@@ -1,10 +1,13 @@
 import { escapeHtml, fmtPct, fmtSol, fmtUsd, short } from '../format.js';
 import { numSetting, boolSetting, setting, activeStrategy, allStrategies } from '../db/settings.js';
-import { openPositionCount, tradingMode, allPositions } from '../db/positions.js';
+import { openPositionCount, tradingMode, allPositions, positionStats } from '../db/positions.js';
 import { savedWallets } from '../enrichment/wallets.js';
 import { gmgnStatusText } from '../enrichment/gmgn.js';
 import { formatPosition } from './format.js';
-import { ENABLE_LLM, LLM_API_KEY } from '../config.js';
+import { ENABLE_LLM, LLM_API_KEY, SIGNAL_SERVER_URL } from '../config.js';
+import { getCircuitBreakerStatus } from '../execution/circuitBreaker.js';
+import { getAlertStats } from '../signals/priceMonitor.js';
+import { liveWalletPubkey } from '../liveExecutor.js';
 
 export function menuKeyboard() {
   return {
@@ -19,6 +22,9 @@ export function menuKeyboard() {
           { text: 'Wallets', callback_data: 'menu:wallets' },
           { text: 'Positions', callback_data: 'menu:positions' },
           { text: 'PnL', callback_data: 'menu:pnl' },
+        ],
+        [
+          { text: 'Status', callback_data: 'menu:status' },
         ],
       ],
     },
@@ -117,6 +123,7 @@ export function filtersKeyboard() {
 
 export function agentText() {
   const strat = activeStrategy();
+  const cb = getCircuitBreakerStatus();
   return [
     '🛶 <b>Charon Agent</b>',
     `Strategy: <b>${escapeHtml(strat.name)}</b>`,
@@ -130,7 +137,41 @@ export function agentText() {
     `Size: ${fmtSol(strat.position_size_sol)} SOL`,
     `TP/SL: ${fmtPct(strat.tp_percent)} / ${fmtPct(strat.sl_percent)}`,
     `Trailing: ${strat.trailing_enabled ? fmtPct(strat.trailing_percent) : 'off'}`,
+    `Breaker: <b>${cb.tripped ? 'TRIPPED' : 'ok'}</b>${cb.tripped ? ` — ${escapeHtml(cb.reason)}` : ''}`,
+    cb.resetAtMs > 0 ? `Last reset: ${new Date(cb.resetAtMs).toISOString().slice(0, 16).replace('T', ' ')} UTC` : null,
+  ].filter(Boolean).join('\n');
+}
+
+export function statusText() {
+  const strat = activeStrategy();
+  const stats = positionStats();
+  const cb = getCircuitBreakerStatus();
+  const alerts = getAlertStats();
+  const wallet = liveWalletPubkey();
+  const llmReady = strat.use_llm && ENABLE_LLM && LLM_API_KEY;
+  return [
+    '🛰 <b>Charon Status</b>',
+    '',
+    `Agent: <b>${boolSetting('agent_enabled', true) ? 'on' : 'off'}</b> · Mode: <b>${escapeHtml(tradingMode())}</b>`,
+    `Strategy: <b>${escapeHtml(strat.name)}</b> · Entry: ${escapeHtml(strat.entry_mode || 'immediate')} · Min sources: ${strat.min_source_count}`,
+    `LLM: <b>${llmReady ? 'ready' : 'off'}</b> · Confidence: ${fmtPct(strat.llm_min_confidence ?? numSetting('llm_min_confidence', 75))}`,
+    `Positions: <b>${stats.open}</b>/${strat.max_open_positions ?? 'unlimited'} open · ${stats.closed} closed · ${stats.wins}W/${stats.losses}L`,
+    `Realized: ${stats.winRate == null ? 'n/a' : fmtPct(stats.winRate)} win rate · ${fmtSol(stats.pnlSol)} SOL on ${fmtSol(stats.investedSol)} SOL`,
+    cb.tripped
+      ? `Breaker: <b>TRIPPED</b> — ${escapeHtml(cb.reason)}`
+      : `Breaker: <b>ok</b> · daily loss ${fmtSol(cb.dailyLossSol)} SOL · drawdown ${fmtPct(cb.drawdownPct)}`,
+    `Wallet: ${wallet ? `<code>${escapeHtml(short(wallet))}</code>` : 'not loaded (dry-run only)'}`,
+    `Signals: <code>${escapeHtml(signalServerHost())}</code> · GMGN token-info: ${escapeHtml(gmgnStatusText('token'))}`,
+    `Trending: <b>${boolSetting('trending_enabled', true) ? 'on' : 'off'}</b> · Dip alerts: ${alerts.pending} pending / ${alerts.triggered} triggered`,
   ].join('\n');
+}
+
+function signalServerHost() {
+  try {
+    return new URL(SIGNAL_SERVER_URL).host;
+  } catch {
+    return String(SIGNAL_SERVER_URL || 'none');
+  }
 }
 
 export function agentKeyboard() {
@@ -157,6 +198,7 @@ export function agentKeyboard() {
           { text: 'Fresh 10m', callback_data: 'set:llm_candidate_max_age_ms:600000' },
           { text: 'Fresh 20m', callback_data: 'set:llm_candidate_max_age_ms:1200000' },
         ],
+        [{ text: 'Reset Breaker', callback_data: 'cb:reset' }],
         [{ text: 'Back', callback_data: 'menu:main' }],
       ],
     },

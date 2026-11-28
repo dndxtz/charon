@@ -158,6 +158,7 @@ Strategy settings are stored in SQLite and hot-read. Menu changes apply without 
 
 ```bash
 /menu
+/status
 /strategy
 /stratset <strategy_id> <key> <value>
 /positions
@@ -170,6 +171,25 @@ Strategy settings are stored in SQLite and hot-read. Menu changes apply without 
 /walletremove <label>
 /wallets
 ```
+
+## Status
+
+`/status` (or `/menu → Status`) shows one snapshot: agent on/off, execution mode, active
+strategy, LLM readiness, open vs closed positions with realized win rate and PnL, circuit
+breaker state, loaded wallet, signal server host, and pending dip alerts. Only the chat in
+`TELEGRAM_CHAT_ID` can send commands or press buttons; anything else is ignored.
+
+## Circuit Breaker
+
+Charon halts new entries when a limit is exceeded (`/menu → Agent` shows the state):
+
+- `max_daily_loss_sol` — realized SOL lost today
+- `max_consecutive_losses` — losses in a row
+- `max_drawdown_pct` — realized loss against total live size
+
+`Reset Breaker` in `/menu → Agent` clears the window from now on: trades closed before the
+reset no longer count, so the bot starts trading again on the next candidate. Exits and
+position monitoring keep running while the breaker is tripped — only new entries stop.
 
 ## Storage
 

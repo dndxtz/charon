@@ -15,6 +15,7 @@ import {
   sendTpSlDefaults,
   strategyMenuText,
   strategyKeyboard,
+  statusText,
 } from './menus.js';
 import { sendTelegram, sendBatch, sendPositionOpen, sendTradeIntent } from './send.js';
 import { candidateSummary } from './format.js';
@@ -22,12 +23,18 @@ import { candidateById, updateCandidateStatus } from '../db/candidates.js';
 import { storeDecision, logDecisionEvent } from '../db/decisions.js';
 import { createDryRunPosition, canOpenMorePositions, openPositionCount, tradingMode } from '../db/positions.js';
 import { executeLiveBuy, executeConfirmedIntent, rejectIntent } from '../execution/router.js';
-import { sendCandidate, sendPosition, closePosition, updatePositionRule, toggleTrailing } from './commands.js';
+import { sendCandidate, sendPosition, closePosition, updatePositionRule, toggleTrailing, sendPnl } from './commands.js';
 import { requestNumericFilterInput, requestStrategyNumericInput } from './input.js';
+import { resetCircuitBreaker } from '../execution/circuitBreaker.js';
 
 export async function handleCallback(query) {
   const data = query.data || '';
   const chatId = query.message?.chat?.id || TELEGRAM_CHAT_ID;
+  if (TELEGRAM_CHAT_ID && String(chatId) !== String(TELEGRAM_CHAT_ID)) {
+    console.log(`[callback] ignoring ${data} from chat ${chatId}`);
+    await answerCallback(query, 'Not authorized');
+    return null;
+  }
   await answerCallback(query);
   if (!data.startsWith('input:') && !data.startsWith('stratinput:')) {
     const { pendingNumericInputs } = await import('./input.js');
@@ -55,9 +62,20 @@ export async function handleCallback(query) {
     const { positionsTextAsync } = await import('./menus.js');
     return editMenuMessage(query, await positionsTextAsync(), navKeyboard());
   }
+  if (data === 'menu:status') {
+    return editMenuMessage(query, statusText(), navKeyboard([
+      [
+        { text: 'Agent', callback_data: 'menu:agent' },
+        { text: 'Positions', callback_data: 'menu:positions' },
+      ],
+    ]));
+  }
   if (data === 'menu:pnl') {
-    const { sendPnl } = await import('./send.js');
     return sendPnl(chatId, query);
+  }
+  if (data === 'cb:reset') {
+    resetCircuitBreaker();
+    return editMenuMessage(query, agentText(), agentKeyboard());
   }
   if (data === 'menu:settings') return editMenuMessage(query, `${agentText()}\n\n${filtersText()}`, navKeyboard([
     [

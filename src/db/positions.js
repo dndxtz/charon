@@ -14,6 +14,31 @@ export function openPositionCount() {
   return db.prepare('SELECT COUNT(*) AS count FROM dry_run_positions WHERE status = ?').get('open').count;
 }
 
+export function positionStats() {
+  const row = db.prepare(`
+    SELECT
+      COUNT(*) AS total,
+      COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0) AS open_count,
+      COALESCE(SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END), 0) AS closed_count,
+      COALESCE(SUM(CASE WHEN status = 'closed' AND pnl_sol > 0 THEN 1 ELSE 0 END), 0) AS wins,
+      COALESCE(SUM(CASE WHEN status = 'closed' AND pnl_sol < 0 THEN 1 ELSE 0 END), 0) AS losses,
+      COALESCE(SUM(CASE WHEN status = 'closed' THEN pnl_sol ELSE 0 END), 0) AS pnl_sol,
+      COALESCE(SUM(CASE WHEN status = 'closed' THEN size_sol ELSE 0 END), 0) AS invested_sol
+    FROM dry_run_positions
+  `).get();
+  const closed = Number(row.closed_count || 0);
+  return {
+    total: Number(row.total || 0),
+    open: Number(row.open_count || 0),
+    closed,
+    wins: Number(row.wins || 0),
+    losses: Number(row.losses || 0),
+    winRate: closed > 0 ? (Number(row.wins || 0) / closed) * 100 : null,
+    pnlSol: Number(row.pnl_sol || 0),
+    investedSol: Number(row.invested_sol || 0),
+  };
+}
+
 export function canOpenMorePositions() {
   const strat = activeStrategy();
   const max = strat.max_open_positions ?? numSetting('max_open_positions', 3);

@@ -89,6 +89,7 @@ export function initDb() {
       entry_signature TEXT,
       exit_signature TEXT,
       token_amount_raw TEXT,
+      holder_count_at_entry INTEGER,
       snapshot_json TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS dry_run_trades (
@@ -208,6 +209,7 @@ export function initDb() {
   ensureColumn('dry_run_positions', 'entry_signature', 'TEXT');
   ensureColumn('dry_run_positions', 'exit_signature', 'TEXT');
   ensureColumn('dry_run_positions', 'token_amount_raw', 'TEXT');
+  ensureColumn('dry_run_positions', 'holder_count_at_entry', 'INTEGER');
   ensureColumn('dry_run_positions', 'strategy_id', "TEXT DEFAULT 'sniper'");
   ensureColumn('dry_run_positions', 'partial_tp_done', 'INTEGER DEFAULT 0');
   ensureColumn('dry_run_positions', 'circuit_breaker_tripped', 'INTEGER DEFAULT 0');
@@ -249,6 +251,7 @@ export function initDb() {
     max_consecutive_losses: process.env.MAX_CONSECUTIVE_LOSS || '3',
     max_drawdown_pct: process.env.MAX_DRAWDOWN_PCT || '30',
     circuit_breaker_enabled: process.env.CIRCUIT_BREAKER_ENABLED || 'true',
+    circuit_breaker_reset_at_ms: '0',
   };
   const insert = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [key, value] of Object.entries(defaults)) insert.run(key, value);

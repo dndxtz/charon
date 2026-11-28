@@ -3,7 +3,7 @@ import { TELEGRAM_CHAT_ID } from '../config.js';
 import { now, json } from '../utils.js';
 import { escapeHtml, fmtPct } from '../format.js';
 import { db } from '../db/connection.js';
-import { numSetting, boolSetting, setSetting, activeStrategy, setActiveStrategy, strategyById, updateStrategyConfig } from '../db/settings.js';
+import { numSetting, boolSetting, setSetting, activeStrategy, allStrategies, setActiveStrategy, strategyById, updateStrategyConfig } from '../db/settings.js';
 import { candidateById, latestCandidateByMint, updateCandidateStatus } from '../db/candidates.js';
 import { storeDecision, logDecisionEvent } from '../db/decisions.js';
 import {
@@ -20,6 +20,7 @@ import {
   positionButtons,
   strategyMenuText,
   strategyKeyboard,
+  statusText,
 } from './menus.js';
 import { sendTelegram, sendBatch, sendPositionOpen } from './send.js';
 import { candidateSummary, formatPosition } from './format.js';
@@ -33,22 +34,26 @@ import { fetchWalletPnl } from '../enrichment/wallets.js';
 export async function handleMessage(msg) {
   const text = (msg.text || '').trim();
   const chatId = msg.chat.id;
+  if (TELEGRAM_CHAT_ID && String(chatId) !== String(TELEGRAM_CHAT_ID)) {
+    console.log(`[telegram] ignoring message from chat ${chatId}`);
+    return;
+  }
   if (await consumeNumericFilterInput(chatId, text, msg.message_id)) return;
   if (!text.startsWith('/')) return;
   if (text.startsWith('/menu')) return sendMenu(chatId);
+  if (text.startsWith('/status')) return sendStatus(chatId);
   if (text.startsWith('/positions')) return sendPositions(chatId);
-  if (text.startsWith('/filters')) return bot.sendMessage(chatId, filtersText(), { parse_mode: 'HTML' });
+  if (text.startsWith('/filters')) return bot.sendMessage(chatId, filtersText(), { parse_mode: 'HTML', ...filtersKeyboard() });
   if (text.startsWith('/strategy')) {
     const parts = text.split(/\s+/);
     const id = parts[1];
     if (!id) {
       return bot.sendMessage(chatId, strategyMenuText(), { parse_mode: 'HTML', ...strategyKeyboard() });
     }
-    const valid = ['sniper', 'dip_buy', 'smart_money', 'degen', 'pullback'];
-    if (!valid.includes(id)) {
+    const valid = allStrategies().map(strategy => strategy.id);
+    if (!valid.includes(id) || !setActiveStrategy(id)) {
       return bot.sendMessage(chatId, `Unknown strategy. Valid: ${valid.join(', ')}`);
     }
-    setActiveStrategy(id);
     return bot.sendMessage(chatId, strategyMenuText(), { parse_mode: 'HTML', ...strategyKeyboard() });
   }
   if (text.startsWith('/stratset')) {
@@ -161,6 +166,10 @@ export async function sendPositions(chatId) {
   await bot.sendMessage(chatId, text, { parse_mode: 'HTML', disable_web_page_preview: true });
 }
 
+export async function sendStatus(chatId) {
+  await bot.sendMessage(chatId, statusText(), { parse_mode: 'HTML', disable_web_page_preview: true });
+}
+
 export async function sendPosition(chatId, id, query = null) {
   let row = db.prepare('SELECT * FROM dry_run_positions WHERE id = ?').get(id);
   if (!row) return bot.sendMessage(chatId, 'Position not found.');
@@ -244,6 +253,7 @@ export async function toggleTrailing(chatId, id, query = null) {
 export function setupTelegram() {
   bot.setMyCommands([
     { command: 'menu', description: 'Open Charon menu' },
+    { command: 'status', description: 'Show bot status dashboard' },
     { command: 'strategy', description: 'Show/switch strategy' },
     { command: 'stratset', description: 'Set strategy config (stratset id key value)' },
     { command: 'positions', description: 'Show dry-run positions' },
@@ -273,7 +283,7 @@ async function sendMenu(chatId = TELEGRAM_CHAT_ID) {
   });
 }
 
-async function sendPnl(chatId, query = null) {
+export async function sendPnl(chatId, query = null) {
   const wallets = savedWallets();
   if (!wallets.length) {
     const text = '📊 <b>PnL</b>\n\nNo saved wallets. Use /walletadd &lt;label&gt; &lt;address&gt;.';

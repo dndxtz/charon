@@ -76,6 +76,7 @@ export async function processCandidateFromSignals(signals) {
   }
 
   const strat = activeStrategy();
+  const minConf = numSetting('llm_min_confidence', 75);
   let rows, batchDecision, batchId;
 
   if (!strat.use_llm) {
@@ -96,8 +97,7 @@ export async function processCandidateFromSignals(signals) {
     };
   } else {
     // Early-exit: if too many consecutive low-confidence results, skip LLM for remaining batch
-    const minConf = numSetting('llm_min_confidence', 75);
-    if (consecutiveLowConfidence >= LOW_CONFIDENCE_WARNING_THRESHOLD && strat.use_llm) {
+    if (consecutiveLowConfidence >= LOW_CONFIDENCE_WARNING_THRESHOLD) {
       console.log(`[agent] low confidence streak (${consecutiveLowConfidence}), skipping LLM for ${candidate.token.mint.slice(0, 8)}...`);
       rows = [];
       batchId = null;

@@ -118,7 +118,7 @@ export async function reconcile() {
         candidate_id, mint, symbol, status, opened_at_ms, size_sol, entry_price, entry_mcap,
         token_amount_est, high_water_price, high_water_mcap, tp_percent, sl_percent,
         trailing_enabled, trailing_percent, trailing_armed, execution_mode,
-        token_amount_raw, strategy_id, snapshot_json
+        token_amount_raw, strategy_id, snapshot_json, holder_count_at_entry
       ) VALUES (
         NULL, ?, ?, 'open', ?, 0, NULL, NULL,
         NULL, NULL, NULL, 50, -25,
