@@ -78,6 +78,7 @@ export const strategyNumericLabels = {
   max_mcap_usd: 'maximum mcap USD',
   min_gmgn_total_fee_sol: 'minimum total trading fees SOL (GMGN)',
   min_graduated_volume_usd: 'minimum graduated volume USD',
+  min_liquidity_usd: 'minimum liquidity USD',
   min_holders: 'minimum holders',
   max_top20_holder_percent: 'maximum top holder percent',
   min_saved_wallet_holders: 'minimum saved-wallet holders',
@@ -277,6 +278,7 @@ export function strategyMenuText() {
     `TP/SL: ${fmtPct(strat.tp_percent)} / ${fmtPct(strat.sl_percent)}`,
     `Trailing: ${strat.trailing_enabled ? fmtPct(strat.trailing_percent) : 'off'}`,
     `Max positions: ${strat.max_open_positions}`,
+    strat.min_liquidity_usd > 0 ? `Min liquidity: ${fmtUsd(strat.min_liquidity_usd)}` : null,
     strat.min_holders > 0 ? `Min holders: ${strat.min_holders}` : null,
     strat.max_ath_distance_pct < 0 ? `Max ATH distance: ${strat.max_ath_distance_pct}%` : null,
     strat.min_ath_distance_pct != null && strat.min_ath_distance_pct < 0 ? `Min ATH distance floor: ${strat.min_ath_distance_pct}%` : null,
@@ -334,9 +336,10 @@ export function strategyKeyboard() {
     ],
     [
       { text: `Saved ${strat.min_saved_wallet_holders || 'off'}`, callback_data: 'stratinput:min_saved_wallet_holders' },
-      { text: `ATH ${strat.max_ath_distance_pct < 0 ? `${strat.max_ath_distance_pct}%` : 'off'}`, callback_data: 'stratinput:max_ath_distance_pct' },
+      { text: `Liq ${strat.min_liquidity_usd > 0 ? fmtUsd(strat.min_liquidity_usd) : 'off'}`, callback_data: 'stratinput:min_liquidity_usd' },
     ],
     [
+      { text: `ATH ${strat.max_ath_distance_pct < 0 ? `${strat.max_ath_distance_pct}%` : 'off'}`, callback_data: 'stratinput:max_ath_distance_pct' },
       { text: `ATH Floor ${strat.min_ath_distance_pct != null && strat.min_ath_distance_pct < 0 ? `${strat.min_ath_distance_pct}%` : 'off'}`, callback_data: 'stratinput:min_ath_distance_pct' },
     ],
     [

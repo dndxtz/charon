@@ -82,3 +82,32 @@ test('trade intent records the active strategy size, not the dry-run default', (
   );
   assert.equal(intentById(id).size_sol, 0.25);
 });
+
+
+test('min_liquidity_usd rejects a thin pool and keeps a deep one', async () => {
+  const { filterCandidate } = await import('../src/pipeline/candidateBuilder.js');
+  const strat = {
+    id: 'test', min_liquidity_usd: 5000, min_mcap_usd: 0, max_mcap_usd: 0,
+    min_holders: 0, max_top20_holder_percent: 100, min_saved_wallet_holders: 0,
+    max_ath_distance_pct: 0, min_ath_distance_pct: 0, require_fee_claim: false,
+    min_gmgn_total_fee_sol: 0, min_graduated_volume_usd: 0, trending_min_volume_usd: 0,
+    trending_min_swaps: 0, trending_max_rug_ratio: 0, trending_max_bundler_rate: 0,
+  };
+  const base = {
+    token: { mint: 'LiquidityMint' },
+    metrics: { marketCapUsd: 50000 },
+    holders: { maxHolderPercent: 10 },
+    savedWalletExposure: { holderCount: 0, checked: 0 },
+    feeClaim: null,
+    graduation: null,
+    trending: null,
+    chart: null,
+  };
+
+  const thin = filterCandidate({ ...base, metrics: { marketCapUsd: 50000, liquidityUsd: 900 } }, strat);
+  assert.equal(thin.passed, false);
+  assert.match(thin.failures.join('; '), /liquidity/);
+
+  const deep = filterCandidate({ ...base, metrics: { marketCapUsd: 50000, liquidityUsd: 9000 } }, strat);
+  assert.equal(deep.passed, true);
+});

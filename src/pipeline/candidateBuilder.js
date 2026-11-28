@@ -60,6 +60,12 @@ export function filterCandidate(candidate, strat) {
     failures.push(`market cap max: ${mcap} > ${strat.max_mcap_usd}`);
   }
 
+  // Liquidity floor
+  const liquidity = Number(candidate.metrics.liquidityUsd || 0);
+  if (strat.min_liquidity_usd > 0 && liquidity < strat.min_liquidity_usd) {
+    failures.push(`liquidity: ${liquidity} < ${strat.min_liquidity_usd}`);
+  }
+
   // GMGN fees — only enforce when GMGN data is available; Jupiter has no equivalent
   if (strat.min_gmgn_total_fee_sol > 0 && candidate.gmgn !== null && totalFees < strat.min_gmgn_total_fee_sol) {
     failures.push(`GMGN total fees: ${totalFees} < ${strat.min_gmgn_total_fee_sol}`);
@@ -137,6 +143,7 @@ export async function buildCandidate({ mint, fee = null, signature = null, gradu
     graduatedCoin?.usd_market_cap,
   );
   const holderCount = Number(gmgn?.holder_count ?? jupiterAsset?.holderCount ?? trendingToken?.holder_count ?? graduatedCoin?.numHolders ?? 0);
+  const liquidityUsd = Number(gmgn?.liquidity ?? jupiterAsset?.liquidity ?? trendingToken?.liquidity ?? 0);
   const trendingVolume = Number(trendingToken?.volume ?? 0);
   const trendingSwaps = Number(trendingToken?.swaps ?? 0);
   const feeSol = fee ? lamToSol(fee.distributed) : null;
@@ -151,6 +158,9 @@ export async function buildCandidate({ mint, fee = null, signature = null, gradu
   }
   if (strat.min_holders > 0 && holderCount < strat.min_holders) {
     preFailures.push(`holders: ${holderCount} < ${strat.min_holders}`);
+  }
+  if (strat.min_liquidity_usd > 0 && liquidityUsd < strat.min_liquidity_usd) {
+    preFailures.push(`liquidity: ${liquidityUsd} < ${strat.min_liquidity_usd}`);
   }
   if (trendingToken) {
     if (strat.trending_min_volume_usd > 0 && trendingVolume < strat.trending_min_volume_usd) {

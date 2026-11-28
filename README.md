@@ -17,9 +17,14 @@ This Codebase is on testing-period, developer doesn't guarantee of any result.
 
 ## Access
 
-Charon requires a signal server URL and API key. The signal server aggregates fee-claim, graduated, and trending data from Pump.fun in real time — without it Charon has nothing to screen.
+The signal server is optional. Leave `SIGNAL_SERVER_URL` empty and Charon runs standalone
+with its own sources: the pump.fun graduated API, GMGN or Jupiter trending, and a websocket
+on the Pump programs for fee-claim events. A candidate then needs a graduated or trending
+match — the same overlap the server provides. Standalone needs `GMGN_API_KEY` (or a Jupiter
+key with `GMGN_ENABLED=false`), and `SOLANA_WS_URL`/`HELIUS_API_KEY` for the websocket.
 
-To get access, contact the maintainer. Once you have credentials, set them in `.env`:
+A signal server gives one aggregated feed instead of three. Set it only if you have
+credentials:
 
 ```env
 SIGNAL_SERVER_URL=https://api.thecharon.xyz/api
@@ -151,8 +156,15 @@ Default strategies:
 - `dip_buy`: waits for ATH-distance dip alerts.
 - `smart_money`: stricter holder/trending quality, partial TP support.
 - `degen`: lower source threshold, rule-based (no LLM).
+- `runner`: immediate entry off range high, liquidity floor, partial TP + trailing.
 
 Strategy settings are stored in SQLite and hot-read. Menu changes apply without restart.
+Filters per strategy: source count, fee claim, token age, market cap, liquidity
+(`min_liquidity_usd`), holders, top holder, saved-wallet holders, ATH distance, trending
+volume/swaps/rug/bundler, position caps.
+
+`entry_mode: wait_for_dip` needs the signal server, which carries ATH distance. In standalone
+mode the fee-claim path enters immediately, so a dip strategy behaves like an immediate one.
 
 ## Telegram Commands
 
@@ -210,7 +222,8 @@ Open positions resume monitoring after restart.
 ## Verification
 
 ```bash
-npm run check
+npm run check   # syntax check of every module
+npm test        # offline tests on an in-memory database (needs Node 20.11+)
 ```
 
 ## Config Reloading

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "check": "node scripts/check.mjs",
-    "test": "node --test test/charon.test.mjs"
+    "test": "node --test --test-force-exit test/charon.test.mjs"
   },
   "dependencies": {
     "@solana/web3.js": "^1.98.4",
